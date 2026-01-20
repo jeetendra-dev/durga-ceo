@@ -1,0 +1,1000 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CEO Command Center</title>
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎯</text></svg>">
+    <script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+    <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { background: #0f0f1a; font-family: 'Segoe UI', system-ui, sans-serif; }
+        ::-webkit-scrollbar { width: 8px; height: 8px; }
+        ::-webkit-scrollbar-track { background: #1a1a2e; }
+        ::-webkit-scrollbar-thumb { background: #eab308; border-radius: 4px; }
+        input, select, textarea { outline: none; }
+        input::placeholder, textarea::placeholder { color: #666; }
+    </style>
+</head>
+<body>
+    <div id="root"></div>
+    <script type="text/babel">
+const { useState, useEffect } = React;
+
+// ============================================================
+// CEO COMMAND CENTER - ADMIN PANEL & GOOGLE SHEETS SYNC
+// ============================================================
+
+const App = () => {
+  // AUTH STATE
+  const [isLoggedIn, setIsLoggedIn] = useState(false);
+  const [showLogin, setShowLogin] = useState(true);
+  const [loginPassword, setLoginPassword] = useState('');
+  const [loginError, setLoginError] = useState('');
+  const [isAdmin, setIsAdmin] = useState(false);
+  const [showAdminPanel, setShowAdminPanel] = useState(false);
+  
+  // SECRET PASSWORDS
+  const ADMIN_PASSWORD = 'Empire15000';
+  const USER_PASSWORD = 'Director2032';
+  
+  // SETTINGS STATE
+  const [settings, setSettings] = useState(() => {
+    const saved = localStorage.getItem('ceoSettings');
+    return saved ? JSON.parse(saved) : {
+      directorName: 'Director',
+      companyName: 'My Company',
+      currentTurnover: 65,
+      targetTurnover: 15000,
+      targetYear: 2032,
+      googleScriptUrl: '',
+      teamMembers: ['Rahul', 'Sneha', 'Vikram', 'Anita', 'Deepak'],
+    };
+  });
+  
+  // APP STATE
+  const [activeTab, setActiveTab] = useState('dashboard');
+  const [currentTime, setCurrentTime] = useState(new Date());
+  const [syncStatus, setSyncStatus] = useState('');
+  const [loading, setLoading] = useState(false);
+  
+  // DATA STATE
+  const [morningRituals, setMorningRituals] = useState(() => {
+    const saved = localStorage.getItem('ceoMorningRituals');
+    return saved ? JSON.parse(saved) : [
+      { id: 1, time: '5:30 AM', task: 'Wake up - No snooze', done: false },
+      { id: 2, time: '5:30-6:00', task: 'Exercise / Yoga / Walk', done: false },
+      { id: 3, time: '6:00-6:30', task: 'Meditation & Visualization', done: false },
+      { id: 4, time: '6:30-7:00', task: 'Review Goals & Affirmations', done: false },
+      { id: 5, time: '7:00-7:30', task: 'Breakfast with Family', done: false },
+      { id: 6, time: '7:30-8:00', task: 'Plan Top 3 Revenue Tasks', done: false },
+      { id: 7, time: '8:00-8:15', task: 'Review Deal Pipeline', done: false },
+      { id: 8, time: '8:15-8:30', task: 'Quick Team Standup', done: false },
+    ];
+  });
+
+  const [powerTasks, setPowerTasks] = useState(() => {
+    const saved = localStorage.getItem('ceoPowerTasks');
+    return saved ? JSON.parse(saved) : [
+      { id: 1, task: '', targetRevenue: '', completed: false },
+      { id: 2, task: '', targetRevenue: '', completed: false },
+      { id: 3, task: '', targetRevenue: '', completed: false },
+    ];
+  });
+
+  const [deals, setDeals] = useState(() => {
+    const saved = localStorage.getItem('ceoDeals');
+    return saved ? JSON.parse(saved) : [
+      { id: 1, client: 'TechVision Pvt Ltd', value: 2.5, probability: 80, stage: 'negotiation', nextAction: 'Send final proposal', deadline: '2026-01-20', profitMargin: 35 },
+      { id: 2, client: 'GlobalTech Solutions', value: 5.0, probability: 60, stage: 'proposal', nextAction: 'Schedule demo', deadline: '2026-01-22', profitMargin: 40 },
+      { id: 3, client: 'InnovateCorp', value: 1.8, probability: 90, stage: 'closing', nextAction: 'Get signature', deadline: '2026-01-19', profitMargin: 30 },
+    ];
+  });
+
+  const [meetings, setMeetings] = useState(() => {
+    const saved = localStorage.getItem('ceoMeetings');
+    return saved ? JSON.parse(saved) : [
+      { id: 1, client: 'Rajesh Kumar', company: 'TechVision', purpose: 'Close ₹2.5 Cr Deal', time: '10:00', date: '2026-01-18', dealValue: 2.5, status: 'scheduled', greetingSent: false },
+      { id: 2, client: 'Priya Sharma', company: 'GlobalTech', purpose: 'Product Demo', time: '14:00', date: '2026-01-18', dealValue: 5.0, status: 'scheduled', greetingSent: false },
+    ];
+  });
+
+  const [teamTasks, setTeamTasks] = useState(() => {
+    const saved = localStorage.getItem('ceoTeamTasks');
+    return saved ? JSON.parse(saved) : [
+      { id: 1, task: 'Send greetings to TechVision', assignedTo: 'Rahul', status: 'pending', deadline: '2026-01-18' },
+      { id: 2, task: 'Prepare proposal for GlobalTech', assignedTo: 'Sneha', status: 'in-progress', deadline: '2026-01-19' },
+    ];
+  });
+
+  const [infoRequests, setInfoRequests] = useState(() => {
+    const saved = localStorage.getItem('ceoInfoRequests');
+    return saved ? JSON.parse(saved) : [];
+  });
+
+  const [reflection, setReflection] = useState({ biggestWin: '', biggestLesson: '', tomorrowFocus: '', gratitude: '' });
+
+  // MODALS
+  const [showAddDeal, setShowAddDeal] = useState(false);
+  const [showAddMeeting, setShowAddMeeting] = useState(false);
+  const [showAddTeamTask, setShowAddTeamTask] = useState(false);
+  const [showInfoRequest, setShowInfoRequest] = useState(false);
+  
+  const [newDeal, setNewDeal] = useState({ client: '', value: '', probability: 50, stage: 'lead', nextAction: '', deadline: '', profitMargin: 30 });
+  const [newMeeting, setNewMeeting] = useState({ client: '', company: '', purpose: '', time: '', date: '', dealValue: '' });
+  const [newTeamTask, setNewTeamTask] = useState({ task: '', assignedTo: '', deadline: '' });
+  const [newInfoRequest, setNewInfoRequest] = useState({ person: '', details: '' });
+
+  // EFFECTS
+  useEffect(() => {
+    const timer = setInterval(() => setCurrentTime(new Date()), 1000);
+    return () => clearInterval(timer);
+  }, []);
+
+  useEffect(() => { localStorage.setItem('ceoSettings', JSON.stringify(settings)); }, [settings]);
+  useEffect(() => { localStorage.setItem('ceoMorningRituals', JSON.stringify(morningRituals)); }, [morningRituals]);
+  useEffect(() => { localStorage.setItem('ceoPowerTasks', JSON.stringify(powerTasks)); }, [powerTasks]);
+  useEffect(() => { localStorage.setItem('ceoDeals', JSON.stringify(deals)); }, [deals]);
+  useEffect(() => { localStorage.setItem('ceoMeetings', JSON.stringify(meetings)); }, [meetings]);
+  useEffect(() => { localStorage.setItem('ceoTeamTasks', JSON.stringify(teamTasks)); }, [teamTasks]);
+  useEffect(() => { localStorage.setItem('ceoInfoRequests', JSON.stringify(infoRequests)); }, [infoRequests]);
+
+  // LOGIN HANDLER
+  const handleLogin = () => {
+    if (loginPassword === ADMIN_PASSWORD) {
+      setIsLoggedIn(true);
+      setIsAdmin(true);
+      setShowLogin(false);
+      setLoginError('');
+    } else if (loginPassword === USER_PASSWORD) {
+      setIsLoggedIn(true);
+      setIsAdmin(false);
+      setShowLogin(false);
+      setLoginError('');
+    } else {
+      setLoginError('Invalid password');
+    }
+  };
+
+  const handleLogout = () => {
+    setIsLoggedIn(false);
+    setIsAdmin(false);
+    setShowLogin(true);
+    setLoginPassword('');
+    setShowAdminPanel(false);
+  };
+
+  // GOOGLE SHEETS SYNC
+  const syncToGoogleSheets = async (action, data) => {
+    if (!settings.googleScriptUrl) {
+      setSyncStatus('⚠️ Google Script URL not set');
+      return null;
+    }
+    
+    setLoading(true);
+    setSyncStatus('Syncing...');
+    
+    try {
+      const response = await fetch(settings.googleScriptUrl, {
+        method: 'POST',
+        mode: 'no-cors',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action, data, timestamp: new Date().toISOString() })
+      });
+      
+      setSyncStatus('✅ Synced');
+      setTimeout(() => setSyncStatus(''), 3000);
+      return true;
+    } catch (error) {
+      setSyncStatus('❌ Sync failed');
+      return false;
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  // CALCULATIONS
+  const ritualScore = Math.round((morningRituals.filter(r => r.done).length / morningRituals.length) * 100);
+  const powerScore = powerTasks.filter(t => t.task).length > 0 
+    ? Math.round((powerTasks.filter(t => t.completed && t.task).length / powerTasks.filter(t => t.task).length) * 100) 
+    : 0;
+  const dailyScore = Math.round((ritualScore * 0.4) + (powerScore * 0.4) + 20);
+  const totalPipeline = deals.reduce((sum, d) => sum + d.value, 0);
+  const weightedPipeline = deals.reduce((sum, d) => sum + (d.value * d.probability / 100), 0);
+  const pendingGreetings = meetings.filter(m => m.status === 'completed' && !m.greetingSent).length;
+
+  // HANDLERS
+  const toggleRitual = (id) => {
+    const updated = morningRituals.map(r => r.id === id ? {...r, done: !r.done} : r);
+    setMorningRituals(updated);
+    syncToGoogleSheets('updateMorningRitual', { id, done: !morningRituals.find(r => r.id === id).done });
+  };
+
+  const updatePowerTask = (id, field, value) => {
+    setPowerTasks(powerTasks.map(t => t.id === id ? {...t, [field]: value} : t));
+  };
+
+  const addDeal = () => {
+    if (newDeal.client && newDeal.value) {
+      const deal = { ...newDeal, id: Date.now(), value: parseFloat(newDeal.value) };
+      setDeals([...deals, deal]);
+      syncToGoogleSheets('addDeal', deal);
+      setNewDeal({ client: '', value: '', probability: 50, stage: 'lead', nextAction: '', deadline: '', profitMargin: 30 });
+      setShowAddDeal(false);
+    }
+  };
+
+  const addMeeting = () => {
+    if (newMeeting.client && newMeeting.date) {
+      const meeting = { ...newMeeting, id: Date.now(), status: 'scheduled', greetingSent: false, dealValue: parseFloat(newMeeting.dealValue) || 0 };
+      setMeetings([...meetings, meeting]);
+      syncToGoogleSheets('addMeeting', meeting);
+      setNewMeeting({ client: '', company: '', purpose: '', time: '', date: '', dealValue: '' });
+      setShowAddMeeting(false);
+    }
+  };
+
+  const addTeamTask = () => {
+    if (newTeamTask.task) {
+      const task = { ...newTeamTask, id: Date.now(), status: 'pending' };
+      setTeamTasks([...teamTasks, task]);
+      syncToGoogleSheets('addTeamTask', task);
+      setNewTeamTask({ task: '', assignedTo: '', deadline: '' });
+      setShowAddTeamTask(false);
+    }
+  };
+
+  const addInfoReq = () => {
+    if (newInfoRequest.person && newInfoRequest.details) {
+      const request = { ...newInfoRequest, id: Date.now(), status: 'pending' };
+      setInfoRequests([...infoRequests, request]);
+      syncToGoogleSheets('addInfoRequest', request);
+      setNewInfoRequest({ person: '', details: '' });
+      setShowInfoRequest(false);
+    }
+  };
+
+  const completeMeeting = (id) => {
+    const updated = meetings.map(m => m.id === id ? {...m, status: 'completed'} : m);
+    setMeetings(updated);
+    syncToGoogleSheets('completeMeeting', { id });
+  };
+
+  const markGreetingSent = (id) => {
+    const updated = meetings.map(m => m.id === id ? {...m, greetingSent: true} : m);
+    setMeetings(updated);
+    syncToGoogleSheets('markGreetingSent', { id });
+  };
+
+  const updateTaskStatus = (id, status) => {
+    const updated = teamTasks.map(t => t.id === id ? {...t, status} : t);
+    setTeamTasks(updated);
+    syncToGoogleSheets('updateTaskStatus', { id, status });
+  };
+
+  const updateDealStage = (id, stage) => {
+    const updated = deals.map(d => d.id === id ? {...d, stage} : d);
+    setDeals(updated);
+    syncToGoogleSheets('updateDealStage', { id, stage });
+  };
+
+  const resolveInfo = (id) => {
+    const updated = infoRequests.map(r => r.id === id ? {...r, status: 'resolved'} : r);
+    setInfoRequests(updated);
+    syncToGoogleSheets('resolveInfoRequest', { id });
+  };
+
+  const getStageColor = (stage) => {
+    const colors = { lead: '#a78bfa', qualified: '#60a5fa', proposal: '#fbbf24', negotiation: '#f97316', closing: '#22c55e', won: '#10b981', lost: '#ef4444' };
+    return colors[stage] || '#888';
+  };
+
+  // STYLES
+  const styles = {
+    input: {
+      width: '100%',
+      padding: '15px',
+      background: 'rgba(0,0,0,0.3)',
+      border: '1px solid rgba(255,255,255,0.1)',
+      borderRadius: '10px',
+      color: '#e8e8e8',
+      fontSize: '16px',
+      marginTop: '10px',
+      boxSizing: 'border-box',
+    },
+    card: {
+      background: 'rgba(255,255,255,0.03)',
+      border: '1px solid rgba(255,255,255,0.1)',
+      borderRadius: '16px',
+      padding: '25px',
+    },
+    modal: {
+      position: 'fixed',
+      top: 0, left: 0, right: 0, bottom: 0,
+      background: 'rgba(0,0,0,0.85)',
+      display: 'flex',
+      alignItems: 'center',
+      justifyContent: 'center',
+      zIndex: 1000,
+    },
+    modalContent: {
+      background: 'linear-gradient(135deg, #1a1a2e 0%, #0f172a 100%)',
+      borderRadius: '16px',
+      padding: '30px',
+      width: '500px',
+      maxHeight: '90vh',
+      overflowY: 'auto',
+    },
+  };
+
+  // LOGIN SCREEN
+  if (showLogin) {
+    return (
+      <div style={{
+        minHeight: '100vh',
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        background: 'linear-gradient(135deg, #0f0f1a 0%, #1a1a2e 50%, #0f172a 100%)',
+      }}>
+        <div style={{
+          background: 'rgba(255,255,255,0.05)',
+          border: '2px solid rgba(234,179,8,0.3)',
+          borderRadius: '20px',
+          padding: '50px',
+          width: '400px',
+          textAlign: 'center',
+        }}>
+          <div style={{ fontSize: '60px', marginBottom: '20px' }}>🎯</div>
+          <h1 style={{ 
+            margin: '0 0 10px', 
+            fontSize: '28px',
+            background: 'linear-gradient(90deg, #eab308 0%, #fde047 50%, #eab308 100%)',
+            WebkitBackgroundClip: 'text',
+            WebkitTextFillColor: 'transparent',
+          }}>
+            CEO Command Center
+          </h1>
+          <p style={{ color: '#888', margin: '0 0 30px' }}>₹65 Cr → ₹15,000 Cr Journey</p>
+          
+          <div>
+            <input
+              type="password"
+              placeholder="Enter Password"
+              value={loginPassword}
+              onChange={(e) => setLoginPassword(e.target.value)}
+              onKeyPress={(e) => e.key === 'Enter' && handleLogin()}
+              style={styles.input}
+            />
+            {loginError && <p style={{ color: '#ef4444', margin: '10px 0 0', fontSize: '14px' }}>{loginError}</p>}
+            <button onClick={handleLogin} style={{
+              padding: '15px 40px',
+              background: 'linear-gradient(135deg, #eab308 0%, #ca8a04 100%)',
+              border: 'none',
+              borderRadius: '10px',
+              color: '#000',
+              fontSize: '16px',
+              fontWeight: 'bold',
+              cursor: 'pointer',
+              marginTop: '20px',
+              width: '100%',
+            }}>
+              🔓 LOGIN
+            </button>
+          </div>
+          
+          <p style={{ marginTop: '40px', color: '#444', fontSize: '11px' }}>
+            Authorized access only
+          </p>
+        </div>
+      </div>
+    );
+  }
+
+  // ADMIN PANEL
+  const AdminPanel = () => (
+    <div style={styles.modal} onClick={() => setShowAdminPanel(false)}>
+      <div style={{ ...styles.modalContent, width: '600px' }} onClick={e => e.stopPropagation()}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '25px' }}>
+          <h2 style={{ margin: 0, color: '#eab308' }}>⚙️ ADMIN SETTINGS</h2>
+          <button onClick={() => setShowAdminPanel(false)} style={{ background: 'none', border: 'none', color: '#888', fontSize: '24px', cursor: 'pointer' }}>×</button>
+        </div>
+
+        <div style={{ background: 'rgba(234,179,8,0.1)', border: '2px solid rgba(234,179,8,0.4)', borderRadius: '12px', padding: '20px', marginBottom: '25px' }}>
+          <h3 style={{ margin: '0 0 15px', color: '#eab308', fontSize: '16px' }}>🔗 GOOGLE SHEETS INTEGRATION</h3>
+          <p style={{ color: '#888', fontSize: '13px', margin: '0 0 15px' }}>
+            Paste your Google Apps Script Web App URL here to sync data with Google Sheets.
+          </p>
+          <label style={{ display: 'block', color: '#aaa', fontSize: '12px', marginBottom: '5px' }}>GOOGLE SCRIPT WEB APP URL</label>
+          <input
+            type="text"
+            value={settings.googleScriptUrl}
+            onChange={(e) => setSettings({...settings, googleScriptUrl: e.target.value})}
+            placeholder="https://script.google.com/macros/s/xxxxx/exec"
+            style={{ ...styles.input, marginTop: 0, background: 'rgba(0,0,0,0.5)' }}
+          />
+          <div style={{ display: 'flex', gap: '10px', marginTop: '15px' }}>
+            <button 
+              onClick={() => syncToGoogleSheets('test', { message: 'Connection test' })}
+              style={{ flex: 1, padding: '12px', background: '#22c55e', border: 'none', borderRadius: '8px', color: '#fff', fontWeight: 'bold', cursor: 'pointer' }}
+            >
+              🔄 Test Connection
+            </button>
+            <button 
+              onClick={() => syncToGoogleSheets('syncAll', { deals, meetings, teamTasks, morningRituals, powerTasks })}
+              style={{ flex: 1, padding: '12px', background: '#60a5fa', border: 'none', borderRadius: '8px', color: '#fff', fontWeight: 'bold', cursor: 'pointer' }}
+            >
+              📤 Sync All Data
+            </button>
+          </div>
+          {syncStatus && <p style={{ margin: '10px 0 0', color: syncStatus.includes('✅') ? '#22c55e' : syncStatus.includes('❌') ? '#ef4444' : '#eab308', fontSize: '13px' }}>{syncStatus}</p>}
+        </div>
+
+        <div style={{ marginBottom: '25px' }}>
+          <h3 style={{ margin: '0 0 15px', color: '#60a5fa', fontSize: '14px' }}>🏢 COMPANY SETTINGS</h3>
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '15px' }}>
+            <div>
+              <label style={{ display: 'block', color: '#888', fontSize: '11px', marginBottom: '5px' }}>DIRECTOR NAME</label>
+              <input type="text" value={settings.directorName} onChange={(e) => setSettings({...settings, directorName: e.target.value})} style={{ ...styles.input, marginTop: 0 }} />
+            </div>
+            <div>
+              <label style={{ display: 'block', color: '#888', fontSize: '11px', marginBottom: '5px' }}>COMPANY NAME</label>
+              <input type="text" value={settings.companyName} onChange={(e) => setSettings({...settings, companyName: e.target.value})} style={{ ...styles.input, marginTop: 0 }} />
+            </div>
+          </div>
+        </div>
+
+        <div style={{ marginBottom: '25px' }}>
+          <h3 style={{ margin: '0 0 15px', color: '#22c55e', fontSize: '14px' }}>🎯 VISION SETTINGS</h3>
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '15px' }}>
+            <div>
+              <label style={{ display: 'block', color: '#888', fontSize: '11px', marginBottom: '5px' }}>CURRENT (₹ Cr)</label>
+              <input type="number" value={settings.currentTurnover} onChange={(e) => setSettings({...settings, currentTurnover: parseFloat(e.target.value) || 0})} style={{ ...styles.input, marginTop: 0 }} />
+            </div>
+            <div>
+              <label style={{ display: 'block', color: '#888', fontSize: '11px', marginBottom: '5px' }}>TARGET (₹ Cr)</label>
+              <input type="number" value={settings.targetTurnover} onChange={(e) => setSettings({...settings, targetTurnover: parseFloat(e.target.value) || 0})} style={{ ...styles.input, marginTop: 0 }} />
+            </div>
+            <div>
+              <label style={{ display: 'block', color: '#888', fontSize: '11px', marginBottom: '5px' }}>TARGET YEAR</label>
+              <input type="number" value={settings.targetYear} onChange={(e) => setSettings({...settings, targetYear: parseInt(e.target.value) || 2032})} style={{ ...styles.input, marginTop: 0 }} />
+            </div>
+          </div>
+        </div>
+
+        <div style={{ marginBottom: '25px' }}>
+          <h3 style={{ margin: '0 0 15px', color: '#a78bfa', fontSize: '14px' }}>👥 TEAM MEMBERS</h3>
+          <input
+            type="text"
+            value={settings.teamMembers.join(', ')}
+            onChange={(e) => setSettings({...settings, teamMembers: e.target.value.split(',').map(s => s.trim()).filter(s => s)})}
+            placeholder="Rahul, Sneha, Vikram, Anita, Deepak"
+            style={{ ...styles.input, marginTop: 0 }}
+          />
+        </div>
+
+        <div style={{ display: 'flex', gap: '15px' }}>
+          <button 
+            onClick={() => {
+              const data = { settings, deals, meetings, teamTasks, morningRituals, powerTasks, infoRequests };
+              const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+              const url = URL.createObjectURL(blob);
+              const a = document.createElement('a');
+              a.href = url;
+              a.download = 'ceo-backup-' + new Date().toISOString().split('T')[0] + '.json';
+              a.click();
+            }}
+            style={{ flex: 1, padding: '15px', background: 'rgba(255,255,255,0.1)', border: '1px solid rgba(255,255,255,0.2)', borderRadius: '8px', color: '#fff', cursor: 'pointer' }}
+          >
+            💾 Export Backup
+          </button>
+          <button 
+            onClick={() => {
+              if (confirm('This will clear all data. Are you sure?')) {
+                localStorage.clear();
+                window.location.reload();
+              }
+            }}
+            style={{ flex: 1, padding: '15px', background: 'rgba(239,68,68,0.2)', border: '1px solid rgba(239,68,68,0.3)', borderRadius: '8px', color: '#ef4444', cursor: 'pointer' }}
+          >
+            🗑️ Reset All Data
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+
+  // MAIN APP
+  return (
+    <div style={{ minHeight: '100vh', background: 'linear-gradient(135deg, #0f0f1a 0%, #1a1a2e 50%, #0f172a 100%)', color: '#e8e8e8' }}>
+      {/* HEADER */}
+      <header style={{ background: 'linear-gradient(90deg, rgba(234,179,8,0.15) 0%, rgba(234,179,8,0.05) 50%, rgba(234,179,8,0.15) 100%)', borderBottom: '2px solid rgba(234,179,8,0.4)', padding: '15px 30px' }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+          <div>
+            <div style={{ fontSize: '11px', color: '#eab308', letterSpacing: '3px', marginBottom: '3px' }}>
+              {currentTime.getHours() < 12 ? 'GOOD MORNING' : currentTime.getHours() < 17 ? 'GOOD AFTERNOON' : 'GOOD EVENING'}, {settings.directorName.toUpperCase()}
+            </div>
+            <h1 style={{ margin: 0, fontSize: '24px', fontWeight: '700', background: 'linear-gradient(90deg, #eab308 0%, #fde047 50%, #eab308 100%)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>
+              CEO Command Center
+            </h1>
+          </div>
+          
+          <div style={{ background: 'rgba(0,0,0,0.4)', borderRadius: '12px', padding: '12px 25px', border: '1px solid rgba(234,179,8,0.3)', textAlign: 'center' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+              <div>
+                <div style={{ fontSize: '18px', fontWeight: 'bold', color: '#60a5fa' }}>₹{settings.currentTurnover} Cr</div>
+                <div style={{ fontSize: '9px', color: '#666' }}>CURRENT</div>
+              </div>
+              <div style={{ color: '#eab308', fontSize: '18px' }}>→</div>
+              <div>
+                <div style={{ fontSize: '18px', fontWeight: 'bold', color: '#22c55e' }}>₹{settings.targetTurnover.toLocaleString()} Cr</div>
+                <div style={{ fontSize: '9px', color: '#666' }}>BY {settings.targetYear}</div>
+              </div>
+            </div>
+          </div>
+
+          <div style={{ display: 'flex', alignItems: 'center', gap: '15px' }}>
+            <div style={{ textAlign: 'right' }}>
+              <div style={{ fontSize: '28px', fontFamily: 'monospace', color: '#eab308', fontWeight: 'bold' }}>
+                {currentTime.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' })}
+              </div>
+            </div>
+            
+            <div style={{ padding: '8px 15px', borderRadius: '20px', background: dailyScore >= 70 ? 'rgba(34,197,94,0.2)' : 'rgba(234,179,8,0.2)', color: dailyScore >= 70 ? '#22c55e' : '#eab308', fontSize: '12px', fontWeight: 'bold' }}>
+              {dailyScore}%
+            </div>
+
+            <div style={{ display: 'flex', gap: '8px' }}>
+              {isAdmin && (
+                <button onClick={() => setShowAdminPanel(true)} style={{ padding: '8px 15px', background: 'rgba(234,179,8,0.2)', border: '1px solid rgba(234,179,8,0.4)', borderRadius: '8px', color: '#eab308', fontSize: '12px', cursor: 'pointer' }}>
+                  ⚙️ Admin
+                </button>
+              )}
+              <button onClick={handleLogout} style={{ padding: '8px 15px', background: 'rgba(239,68,68,0.2)', border: '1px solid rgba(239,68,68,0.3)', borderRadius: '8px', color: '#ef4444', fontSize: '12px', cursor: 'pointer' }}>
+                🚪
+              </button>
+            </div>
+          </div>
+        </div>
+      </header>
+
+      {/* NAV */}
+      <nav style={{ display: 'flex', padding: '0 30px', background: 'rgba(0,0,0,0.4)', borderBottom: '1px solid rgba(234,179,8,0.1)', overflowX: 'auto' }}>
+        {[
+          { id: 'dashboard', label: '📊 DASHBOARD' },
+          { id: 'morning', label: '🌅 MORNING' },
+          { id: 'power3', label: '🎯 POWER 3' },
+          { id: 'pipeline', label: '💰 PIPELINE' },
+          { id: 'meetings', label: '🤝 MEETINGS' },
+          { id: 'team', label: '👥 TEAM' },
+          { id: 'reflection', label: '🌙 REFLECT' },
+        ].map(tab => (
+          <button 
+            key={tab.id} 
+            onClick={() => setActiveTab(tab.id)} 
+            style={{
+              padding: '12px 20px',
+              background: activeTab === tab.id ? 'linear-gradient(180deg, rgba(234,179,8,0.2) 0%, transparent 100%)' : 'transparent',
+              border: 'none',
+              borderBottom: activeTab === tab.id ? '2px solid #eab308' : '2px solid transparent',
+              color: activeTab === tab.id ? '#eab308' : '#666',
+              cursor: 'pointer',
+              fontSize: '11px',
+              letterSpacing: '1px',
+              whiteSpace: 'nowrap',
+            }}
+          >
+            {tab.label}
+          </button>
+        ))}
+      </nav>
+
+      {/* MAIN CONTENT */}
+      <main style={{ padding: '25px 30px' }}>
+        
+        {/* DASHBOARD */}
+        {activeTab === 'dashboard' && (
+          <div>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '20px', marginBottom: '25px' }}>
+              {[
+                { label: 'Morning Score', value: ritualScore + '%', color: '#eab308' },
+                { label: 'Power 3 Score', value: powerScore + '%', color: '#ef4444' },
+                { label: 'Pipeline', value: '₹' + totalPipeline.toFixed(1) + ' Cr', color: '#22c55e' },
+                { label: 'Weighted', value: '₹' + weightedPipeline.toFixed(1) + ' Cr', color: '#60a5fa' },
+              ].map((stat, i) => (
+                <div key={i} style={{ ...styles.card, textAlign: 'center' }}>
+                  <div style={{ fontSize: '11px', color: '#666', marginBottom: '8px' }}>{stat.label.toUpperCase()}</div>
+                  <div style={{ fontSize: '28px', fontWeight: 'bold', color: stat.color }}>{stat.value}</div>
+                </div>
+              ))}
+            </div>
+
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '25px' }}>
+              <div style={{ ...styles.card, borderColor: 'rgba(249,115,22,0.3)' }}>
+                <h3 style={{ margin: '0 0 15px', color: '#f97316', fontSize: '14px' }}>✉️ PENDING GREETINGS ({pendingGreetings})</h3>
+                {meetings.filter(m => m.status === 'completed' && !m.greetingSent).length === 0 ? (
+                  <p style={{ color: '#22c55e', margin: 0 }}>All greetings sent! 🎉</p>
+                ) : (
+                  meetings.filter(m => m.status === 'completed' && !m.greetingSent).map(m => (
+                    <div key={m.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '10px', background: 'rgba(249,115,22,0.1)', borderRadius: '8px', marginBottom: '8px' }}>
+                      <div>
+                        <div style={{ fontWeight: '500' }}>{m.client}</div>
+                        <div style={{ fontSize: '11px', color: '#888' }}>{m.company}</div>
+                      </div>
+                      <button onClick={() => markGreetingSent(m.id)} style={{ padding: '6px 12px', background: '#22c55e', border: 'none', borderRadius: '6px', color: '#fff', fontSize: '11px', cursor: 'pointer' }}>✓ Sent</button>
+                    </div>
+                  ))
+                )}
+              </div>
+
+              <div style={{ ...styles.card, borderColor: 'rgba(96,165,250,0.3)' }}>
+                <h3 style={{ margin: '0 0 15px', color: '#60a5fa', fontSize: '14px' }}>🔍 INFO REQUESTS ({infoRequests.filter(r => r.status === 'pending').length})</h3>
+                {infoRequests.filter(r => r.status === 'pending').length === 0 ? (
+                  <p style={{ color: '#22c55e', margin: 0 }}>No pending requests 👍</p>
+                ) : (
+                  infoRequests.filter(r => r.status === 'pending').map(r => (
+                    <div key={r.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '10px', background: 'rgba(96,165,250,0.1)', borderRadius: '8px', marginBottom: '8px' }}>
+                      <div>
+                        <div style={{ fontWeight: '500', color: '#60a5fa' }}>{r.person}</div>
+                        <div style={{ fontSize: '11px', color: '#888' }}>{r.details}</div>
+                      </div>
+                      <button onClick={() => resolveInfo(r.id)} style={{ padding: '6px 12px', background: '#22c55e', border: 'none', borderRadius: '6px', color: '#fff', fontSize: '11px', cursor: 'pointer' }}>✓ Done</button>
+                    </div>
+                  ))
+                )}
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* MORNING */}
+        {activeTab === 'morning' && (
+          <div style={styles.card}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '20px' }}>
+              <h3 style={{ margin: 0, color: '#eab308' }}>🌅 Morning Checklist</h3>
+              <span style={{ color: '#22c55e', fontWeight: 'bold' }}>{morningRituals.filter(r => r.done).length}/{morningRituals.length} • {ritualScore}%</span>
+            </div>
+            {morningRituals.map(ritual => (
+              <div key={ritual.id} onClick={() => toggleRitual(ritual.id)} style={{
+                display: 'flex', alignItems: 'center', gap: '15px', padding: '15px',
+                background: ritual.done ? 'rgba(34,197,94,0.1)' : 'rgba(0,0,0,0.3)',
+                border: '1px solid ' + (ritual.done ? 'rgba(34,197,94,0.3)' : 'rgba(255,255,255,0.05)'),
+                borderRadius: '10px', marginBottom: '10px', cursor: 'pointer',
+              }}>
+                <div style={{
+                  width: '28px', height: '28px', borderRadius: '50%',
+                  background: ritual.done ? '#22c55e' : 'transparent',
+                  border: '2px solid ' + (ritual.done ? '#22c55e' : '#444'),
+                  display: 'flex', alignItems: 'center', justifyContent: 'center',
+                  color: '#fff', fontSize: '14px', flexShrink: 0,
+                }}>{ritual.done && '✓'}</div>
+                <div style={{ flex: 1, color: ritual.done ? '#22c55e' : '#e8e8e8', textDecoration: ritual.done ? 'line-through' : 'none' }}>{ritual.task}</div>
+                <div style={{ fontSize: '12px', color: '#666', fontFamily: 'monospace' }}>{ritual.time}</div>
+              </div>
+            ))}
+          </div>
+        )}
+
+        {/* POWER 3 */}
+        {activeTab === 'power3' && (
+          <div style={styles.card}>
+            <h3 style={{ margin: '0 0 25px', color: '#ef4444' }}>🎯 POWER 3 — Revenue Tasks Only</h3>
+            {powerTasks.map((task, index) => (
+              <div key={task.id} style={{
+                display: 'flex', alignItems: 'center', gap: '20px', padding: '20px',
+                background: task.completed ? 'rgba(34,197,94,0.1)' : 'rgba(0,0,0,0.3)',
+                border: '2px solid ' + (task.completed ? 'rgba(34,197,94,0.4)' : 'rgba(239,68,68,0.3)'),
+                borderRadius: '12px', marginBottom: '15px',
+              }}>
+                <div onClick={() => updatePowerTask(task.id, 'completed', !task.completed)} style={{
+                  width: '50px', height: '50px', borderRadius: '50%',
+                  background: task.completed ? '#22c55e' : 'linear-gradient(135deg, #ef4444 0%, #dc2626 100%)',
+                  display: 'flex', alignItems: 'center', justifyContent: 'center',
+                  color: '#fff', fontSize: '20px', fontWeight: 'bold', cursor: 'pointer', flexShrink: 0,
+                }}>{task.completed ? '✓' : index + 1}</div>
+                <div style={{ flex: 1 }}>
+                  <input type="text" value={task.task} onChange={(e) => updatePowerTask(task.id, 'task', e.target.value)}
+                    placeholder={'Power Task #' + (index + 1) + ' - What will generate revenue?'}
+                    style={{ ...styles.input, marginTop: 0, textDecoration: task.completed ? 'line-through' : 'none', color: task.completed ? '#22c55e' : '#e8e8e8' }}
+                  />
+                </div>
+                <div>
+                  <div style={{ fontSize: '10px', color: '#666', marginBottom: '5px' }}>₹ POTENTIAL</div>
+                  <input type="text" value={task.targetRevenue} onChange={(e) => updatePowerTask(task.id, 'targetRevenue', e.target.value)}
+                    placeholder="Cr" style={{ width: '80px', padding: '10px', background: 'rgba(0,0,0,0.3)', border: '1px solid rgba(234,179,8,0.3)', borderRadius: '8px', color: '#eab308', fontSize: '14px', textAlign: 'center' }}
+                  />
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+
+        {/* PIPELINE */}
+        {activeTab === 'pipeline' && (
+          <div>
+            <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '25px' }}>
+              <h2 style={{ margin: 0, color: '#eab308' }}>💰 DEAL PIPELINE</h2>
+              <button onClick={() => setShowAddDeal(true)} style={{ padding: '12px 25px', background: 'linear-gradient(135deg, #22c55e 0%, #16a34a 100%)', border: 'none', borderRadius: '8px', color: '#fff', fontWeight: 'bold', cursor: 'pointer' }}>+ ADD DEAL</button>
+            </div>
+
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '20px', marginBottom: '25px' }}>
+              <div style={{ ...styles.card, textAlign: 'center' }}>
+                <div style={{ fontSize: '10px', color: '#666', marginBottom: '8px' }}>TOTAL PIPELINE</div>
+                <div style={{ fontSize: '28px', fontWeight: 'bold', color: '#60a5fa' }}>₹{totalPipeline.toFixed(1)} Cr</div>
+              </div>
+              <div style={{ ...styles.card, textAlign: 'center' }}>
+                <div style={{ fontSize: '10px', color: '#666', marginBottom: '8px' }}>WEIGHTED</div>
+                <div style={{ fontSize: '28px', fontWeight: 'bold', color: '#22c55e' }}>₹{weightedPipeline.toFixed(1)} Cr</div>
+              </div>
+              <div style={{ ...styles.card, textAlign: 'center' }}>
+                <div style={{ fontSize: '10px', color: '#666', marginBottom: '8px' }}>DEALS</div>
+                <div style={{ fontSize: '28px', fontWeight: 'bold', color: '#a78bfa' }}>{deals.length}</div>
+              </div>
+            </div>
+
+            <div style={{ ...styles.card, padding: 0, overflow: 'hidden' }}>
+              <table style={{ width: '100%', borderCollapse: 'collapse' }}>
+                <thead>
+                  <tr style={{ background: 'rgba(234,179,8,0.1)' }}>
+                    <th style={{ padding: '15px', textAlign: 'left', fontSize: '11px', color: '#eab308' }}>CLIENT</th>
+                    <th style={{ padding: '15px', textAlign: 'left', fontSize: '11px', color: '#eab308' }}>VALUE</th>
+                    <th style={{ padding: '15px', textAlign: 'left', fontSize: '11px', color: '#eab308' }}>PROB</th>
+                    <th style={{ padding: '15px', textAlign: 'left', fontSize: '11px', color: '#eab308' }}>STAGE</th>
+                    <th style={{ padding: '15px', textAlign: 'left', fontSize: '11px', color: '#eab308' }}>NEXT ACTION</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {deals.map(deal => (
+                    <tr key={deal.id} style={{ borderBottom: '1px solid rgba(255,255,255,0.05)' }}>
+                      <td style={{ padding: '15px', fontWeight: 'bold' }}>{deal.client}</td>
+                      <td style={{ padding: '15px', color: '#22c55e', fontWeight: 'bold' }}>₹{deal.value} Cr</td>
+                      <td style={{ padding: '15px', color: '#888' }}>{deal.probability}%</td>
+                      <td style={{ padding: '15px' }}>
+                        <select value={deal.stage} onChange={(e) => updateDealStage(deal.id, e.target.value)}
+                          style={{ padding: '6px 12px', background: getStageColor(deal.stage) + '22', border: '1px solid ' + getStageColor(deal.stage), borderRadius: '20px', color: getStageColor(deal.stage), fontSize: '11px', cursor: 'pointer' }}>
+                          <option value="lead">Lead</option>
+                          <option value="qualified">Qualified</option>
+                          <option value="proposal">Proposal</option>
+                          <option value="negotiation">Negotiation</option>
+                          <option value="closing">Closing</option>
+                          <option value="won">Won 🎉</option>
+                          <option value="lost">Lost</option>
+                        </select>
+                      </td>
+                      <td style={{ padding: '15px', color: '#aaa', fontSize: '13px' }}>{deal.nextAction}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        )}
+
+        {/* MEETINGS */}
+        {activeTab === 'meetings' && (
+          <div>
+            <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '25px' }}>
+              <h2 style={{ margin: 0, color: '#eab308' }}>🤝 MEETINGS</h2>
+              <button onClick={() => setShowAddMeeting(true)} style={{ padding: '12px 25px', background: 'linear-gradient(135deg, #eab308 0%, #ca8a04 100%)', border: 'none', borderRadius: '8px', color: '#000', fontWeight: 'bold', cursor: 'pointer' }}>+ LOG MEETING</button>
+            </div>
+
+            <div style={styles.card}>
+              {meetings.map(meeting => (
+                <div key={meeting.id} style={{
+                  display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '20px',
+                  background: meeting.status === 'completed' ? 'rgba(34,197,94,0.1)' : 'rgba(0,0,0,0.3)',
+                  borderRadius: '12px', marginBottom: '15px',
+                  borderLeft: '4px solid ' + (meeting.status === 'completed' ? '#22c55e' : '#eab308'),
+                }}>
+                  <div>
+                    <div style={{ fontSize: '18px', fontWeight: 'bold' }}>{meeting.client}</div>
+                    <div style={{ color: '#888', fontSize: '13px' }}>{meeting.company}</div>
+                    <div style={{ color: '#eab308', fontSize: '14px', marginTop: '5px' }}>{meeting.purpose}</div>
+                    <div style={{ display: 'flex', gap: '15px', marginTop: '8px', fontSize: '12px', color: '#666' }}>
+                      <span>📅 {meeting.date}</span>
+                      <span>⏰ {meeting.time}</span>
+                      <span style={{ color: '#22c55e' }}>💰 ₹{meeting.dealValue} Cr</span>
+                    </div>
+                  </div>
+                  <div style={{ display: 'flex', gap: '10px' }}>
+                    {meeting.status === 'scheduled' && (
+                      <button onClick={() => completeMeeting(meeting.id)} style={{ padding: '10px 20px', background: '#22c55e', border: 'none', borderRadius: '8px', color: '#fff', fontSize: '12px', fontWeight: 'bold', cursor: 'pointer' }}>✓ Complete</button>
+                    )}
+                    {meeting.status === 'completed' && !meeting.greetingSent && (
+                      <button onClick={() => markGreetingSent(meeting.id)} style={{ padding: '10px 20px', background: '#f97316', border: 'none', borderRadius: '8px', color: '#fff', fontSize: '12px', cursor: 'pointer' }}>✉️ Greeting Sent</button>
+                    )}
+                    {meeting.greetingSent && (
+                      <span style={{ padding: '10px 20px', background: 'rgba(34,197,94,0.2)', borderRadius: '8px', color: '#22c55e', fontSize: '12px' }}>✓ Done</span>
+                    )}
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {/* TEAM */}
+        {activeTab === 'team' && (
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '25px' }}>
+            <div style={styles.card}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '20px' }}>
+                <h3 style={{ margin: 0, color: '#fbbf24' }}>📋 TEAM TASKS</h3>
+                <button onClick={() => setShowAddTeamTask(true)} style={{ padding: '8px 15px', background: '#fbbf24', border: 'none', borderRadius: '6px', color: '#000', fontSize: '11px', fontWeight: 'bold', cursor: 'pointer' }}>+ Assign</button>
+              </div>
+              {teamTasks.map(task => (
+                <div key={task.id} style={{
+                  background: task.status === 'completed' ? 'rgba(34,197,94,0.1)' : 'rgba(0,0,0,0.3)',
+                  borderRadius: '10px', padding: '15px', marginBottom: '10px',
+                  borderLeft: '3px solid ' + (task.status === 'completed' ? '#22c55e' : task.status === 'in-progress' ? '#eab308' : '#ef4444'),
+                }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
+                    <div style={{ flex: 1 }}>
+                      <div style={{ fontWeight: '500', marginBottom: '5px' }}>{task.task}</div>
+                      <div style={{ fontSize: '11px', color: '#888' }}>👤 {task.assignedTo || 'Unassigned'} • 📅 {task.deadline}</div>
+                    </div>
+                    <select value={task.status} onChange={(e) => updateTaskStatus(task.id, e.target.value)}
+                      style={{ padding: '6px 10px', background: 'rgba(0,0,0,0.3)', border: '1px solid rgba(255,255,255,0.1)', borderRadius: '6px', color: '#e8e8e8', fontSize: '11px' }}>
+                      <option value="pending">Pending</option>
+                      <option value="in-progress">In Progress</option>
+                      <option value="completed">Completed</option>
+                    </select>
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            <div style={styles.card}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '20px' }}>
+                <h3 style={{ margin: 0, color: '#60a5fa' }}>🔍 INFO REQUESTS</h3>
+                <button onClick={() => setShowInfoRequest(true)} style={{ padding: '8px 15px', background: '#60a5fa', border: 'none', borderRadius: '6px', color: '#000', fontSize: '11px', fontWeight: 'bold', cursor: 'pointer' }}>+ Request</button>
+              </div>
+              {infoRequests.length === 0 ? (
+                <p style={{ color: '#666', textAlign: 'center', padding: '20px' }}>No info requests yet</p>
+              ) : (
+                infoRequests.map(request => (
+                  <div key={request.id} style={{
+                    background: request.status === 'resolved' ? 'rgba(34,197,94,0.1)' : 'rgba(96,165,250,0.1)',
+                    borderRadius: '10px', padding: '15px', marginBottom: '10px',
+                    border: '1px solid ' + (request.status === 'resolved' ? 'rgba(34,197,94,0.3)' : 'rgba(96,165,250,0.3)'),
+                  }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
+                      <div>
+                        <div style={{ fontWeight: 'bold', color: '#60a5fa' }}>🔎 {request.person}</div>
+                        <div style={{ color: '#aaa', fontSize: '13px', marginTop: '5px' }}>{request.details}</div>
+                      </div>
+                      {request.status === 'pending' && (
+                        <button onClick={() => resolveInfo(request.id)} style={{ padding: '8px 15px', background: '#22c55e', border: 'none', borderRadius: '6px', color: '#fff', fontSize: '11px', fontWeight: 'bold', cursor: 'pointer' }}>✓ Done</button>
+                      )}
+                    </div>
+                  </div>
+                ))
+              )}
+            </div>
+          </div>
+        )}
+
+        {/* REFLECTION */}
+        {activeTab === 'reflection' && (
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '25px' }}>
+            <div style={styles.card}>
+              {[
+                { key: 'biggestWin', label: '🏆 BIGGEST WIN', color: '#eab308' },
+                { key: 'biggestLesson', label: '📚 BIGGEST LESSON', color: '#ef4444' },
+                { key: 'tomorrowFocus', label: '🎯 TOMORROW #1 FOCUS', color: '#22c55e' },
+                { key: 'gratitude', label: '🙏 GRATITUDE', color: '#a78bfa' },
+              ].map(item => (
+                <div key={item.key} style={{ marginBottom: '20px' }}>
+                  <label style={{ display: 'block', color: item.color, fontSize: '12px', marginBottom: '8px' }}>{item.label}</label>
+                  <textarea value={reflection[item.key]} onChange={(e) => setReflection({...reflection, [item.key]: e.target.value})}
+                    style={{ ...styles.input, marginTop: 0, minHeight: '70px', borderColor: item.color + '33' }} />
+                </div>
+              ))}
+            </div>
+
+            <div style={{ ...styles.card, textAlign: 'center' }}>
+              <h3 style={{ margin: '0 0 20px', color: '#eab308' }}>📊 TODAY'S SCORE</h3>
+              <div style={{
+                width: '150px', height: '150px', borderRadius: '50%',
+                background: 'conic-gradient(' + (dailyScore >= 70 ? '#22c55e' : '#eab308') + ' ' + (dailyScore * 3.6) + 'deg, rgba(255,255,255,0.1) 0deg)',
+                display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 20px',
+              }}>
+                <div style={{ width: '120px', height: '120px', borderRadius: '50%', background: '#0f0f1a', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                  <div style={{ fontSize: '36px', fontWeight: 'bold', color: dailyScore >= 70 ? '#22c55e' : '#eab308' }}>{dailyScore}%</div>
+                </div>
+              </div>
+
+              <div style={{ marginTop: '30px', padding: '20px', background: 'rgba(234,179,8,0.1)', borderRadius: '12px' }}>
+                <div style={{ fontSize: '14px', color: '#888', marginBottom: '5px' }}>YOUR VISION</div>
+                <div style={{ fontSize: '24px', fontWeight: 'bold', color: '#eab308' }}>₹{settings.targetTurnover.toLocaleString()} Cr</div>
+                <div style={{ fontSize: '12px', color: '#22c55e' }}>by {settings.targetYear}</div>
+              </div>
+            </div>
+          </div>
+        )}
+      </main>
+
+      {/* MODALS */}
+      {showAddDeal && (
+        <div style={styles.modal}>
+          <div style={{ ...styles.modalContent, border: '1px solid rgba(34,197,94,0.3)' }}>
+            <h3 style={{ margin: '0 0 25px', color: '#22c55e' }}>💰 ADD DEAL</h3>
+            <input type="text" value={newDeal.client} onChange={(e) => setNewDeal({...newDeal, client: e.target.value})} placeholder="Client/Company *" style={{ ...styles.input, marginBottom: '15px' }} />
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '15px', marginBottom: '15px' }}>
+              <input type="number" step="0.1" value={newDeal.value} onChange={(e) => setNewDeal({...newDeal, value: e.target.value})} placeholder="Value (Cr) *" style={styles.input} />
+              <input type="number" value={newDeal.profitMargin} onChange={(e) => setNewDeal({...newDeal, profitMargin: parseInt(e.target.value) || 0})} placeholder="Margin %" style={styles.input} />
+            </div>
+            <input type="text" value={newDeal.nextAction} onChange={(e) => setNewDeal({...newDeal, nextAction: e.target.value})} placeholder="Next Action" style={{ ...styles.input, marginBottom: '25px' }} />
+            <div style={{ display: 'flex', gap: '15px' }}>
+              <button onClick={() => setShowAddDeal(false)} style={{ flex: 1, padding: '15px', background: 'rgba(255,255,255,0.1)', border: 'none', borderRadius: '8px', color: '#888', cursor: 'pointer' }}>Cancel</button>
+              <button onClick={addDeal} style={{ flex: 1, padding: '15px', background: '#22c55e', border: 'none', borderRadius: '8px', color: '#fff', fontWeight: 'bold', cursor: 'pointer' }}>Add Deal</button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {showAddMeeting && (
+        <div style={styles.modal}>
+          <div style={{ ...styles.modalContent, border: '1px solid rgba(234,179,8,0.3)' }}>
+            <h3 style={{ margin: '0 0 25px', color: '#eab308' }}>🤝 LOG MEETING</h3>
+            <input type="text" value={newMeeting.client} onChange={(e) => setNewMeeting({...newMeeting, client: e.target.value})} placeholder="Client Name *" style={{ ...styles.input, marginBottom: '15px' }} />
+            <input type="text" value={newMeeting.company} onChange={(e) => setNewMeeting({...newMeeting, company: e.target.value})} placeholder="Company" style={{ ...styles.input, marginBottom: '15px' }} />
+            <input type="text" value={newMeeting.purpose} onChange={(e) => setNewMeeting({...newMeeting, purpose: e.target.value})} placeholder="Purpose" style={{ ...styles.input, marginBottom: '15px' }} />
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '15px', marginBottom: '25px' }}>
+              <input type="date" value={newMeeting.date} onChange={(e) => setNewMeeting({...newMeeting, date: e.target.value})} style={styles.input} />
+              <input type="time" value={newMeeting.time} onChange={(e) => setNewMeeting({...newMeeting, time: e.target.value})} style={styles.input} />
+              <input type="number" step="0.1" value={newMeeting.dealValue} onChange={(e) => setNewMeeting({...newMeeting, dealValue: e.target.value})} placeholder="₹ Cr" style={styles.input} />
+            </div>
+            <div style={{ display: 'flex', gap: '15px' }}>
+              <button onClick={() => setShowAddMeeting(false)} style={{ flex: 1, padding: '15px', background: 'rgba(255,255,255,0.1)', border: 'none', borderRadius: '8px', color: '#888', cursor: 'pointer' }}>Cancel</button>
+              <button onClick={addMeeting} style={{ flex: 1, padding: '15px', background: '#eab308', border: 'none', borderRadius: '8px', color: '#000', fontWeight: 'bold', cursor: 'pointer' }}>Log Meeting</button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {showAddTeamTask && (
+        <div style={styles.modal}>
+          <div style={{ ...styles.modalContent, border: '1px solid rgba(251,191,36,0.3)' }}>
+            <h3 style={{ margin: '0 0 25px', color: '#fbbf24' }}>📋 ASSIGN TASK</h3>
+            <textarea value={newTeamTask.task} onChange={(e) => setNewTeamTask({...newTeamTask, task: e.target.value})} placeholder="Task description *" style={{ ...styles.input, marginBottom: '15px', minHeight: '80px' }} />
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '15px', marginBottom: '25px' }}>
+              <select value={newTeamTask.assignedTo} onChange={(e) => setNewTeamTask({...newTeamTask, assignedTo: e.target.value})} style={styles.input}>
+                <option value="">Select member</option>
+                {settings.teamMembers.map(m => <option key={m} value={m}>{m}</option>)}
+              </select>
+              <input type="date" value={newTeamTask.deadline} onChange={(e) => setNewTeamTask({...newTeamTask, deadline: e.target.value})} style={styles.input} />
+            </div>
+            <div style={{ display: 'flex', gap: '15px' }}>
+              <button onClick={() => setShowAddTeamTask(false)} style={{ flex: 1, padding: '15px', background: 'rgba(255,255,255,0.1)', border: 'none', borderRadius: '8px', color: '#888', cursor: 'pointer' }}>Cancel</button>
+              <button onClick={addTeamTask} style={{ flex: 1, padding: '15px', background: '#fbbf24', border: 'none', borderRadius: '8px', color: '#000', fontWeight: 'bold', cursor: 'pointer' }}>Assign</button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {showInfoRequest && (
+        <div style={styles.modal}>
+          <div style={{ ...styles.modalContent, border: '1px solid rgba(96,165,250,0.3)' }}>
+            <h3 style={{ margin: '0 0 25px', color: '#60a5fa' }}>🔍 REQUEST INFO</h3>
+            <input type="text" value={newInfoRequest.person} onChange={(e) => setNewInfoRequest({...newInfoRequest, person: e.target.value})} placeholder="Person name *" style={{ ...styles.input, marginBottom: '15px' }} />
+            <textarea value={newInfoRequest.details} onChange={(e) => setNewInfoRequest({...newInfoRequest, details: e.target.value})} placeholder="What info do you need? *" style={{ ...styles.input, marginBottom: '25px', minHeight: '80px' }} />
+            <div style={{ display: 'flex', gap: '15px' }}>
+              <button onClick={() => setShowInfoRequest(false)} style={{ flex: 1, padding: '15px', background: 'rgba(255,255,255,0.1)', border: 'none', borderRadius: '8px', color: '#888', cursor: 'pointer' }}>Cancel</button>
+              <button onClick={addInfoReq} style={{ flex: 1, padding: '15px', background: '#60a5fa', border: 'none', borderRadius: '8px', color: '#fff', fontWeight: 'bold', cursor: 'pointer' }}>Submit</button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {showAdminPanel && <AdminPanel />}
+    </div>
+  );
+};
+
+const root = ReactDOM.createRoot(document.getElementById('root'));
+root.render(<App />);
+    </script>
+</body>
+</html>
